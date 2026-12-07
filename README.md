@@ -2,7 +2,7 @@
 
 Учебный стенд: интерфейс на Angular, агент на FastAPI (GigaChat) и поиск по регламентам в Qdrant.
 
-| | Docker | Из IDE |
+| Способ запуска | Docker | Из IDE |
 | --- | --- | --- |
 | Что ставить | только Docker Desktop | Docker Desktop, Python 3.12+, Node.js 20+ |
 | Где открывать | http://localhost:8080 | http://localhost:4200 |
