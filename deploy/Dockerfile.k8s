@@ -1,0 +1,20 @@
+# Инкрементальный образ от уже залитого 0.9.956 — меньше новых blob в registry.
+FROM certificationbot.study.dp.zyfra.com/module8-example:0.9.956
+
+COPY backend/requirements.txt /tmp/requirements-semantic.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-semantic.txt
+
+COPY backend/app ./app
+COPY backend/data ./data
+COPY frontend/docker-dist/ /usr/share/nginx/html/
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/start.sh /start.sh
+RUN chmod +x /start.sh
+
+ENV QDRANT_URL=http://module8-example-qdrant:6333
+ENV EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+ENV MIN_SCORE=0.25
+ENV PYTHONHTTPSVERIFY=0
+ENV CURL_CA_BUNDLE=
+ENV REQUESTS_CA_BUNDLE=
+ENV SSL_CERT_FILE=

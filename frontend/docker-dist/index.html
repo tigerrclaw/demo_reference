@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ПромТех — помощник инженера</title>
+  <link rel="stylesheet" href="styles.css?v=12" />
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <div>
+        <div class="brand">ПромТех</div>
+        <h1>Помощник инженера</h1>
+      </div>
+      <div class="meta" id="health"></div>
+    </header>
+
+    <section class="panel">
+      <label>Сценарии</label>
+      <div class="scenarios" id="examples"></div>
+      <label>Свой запрос</label>
+      <textarea id="task" rows="3" placeholder="Введите любой запрос…"></textarea>
+      <div class="actions">
+        <button class="primary" id="startBtn" type="button">Отправить</button>
+      </div>
+      <p class="err" id="error"></p>
+    </section>
+
+    <section class="hitl hidden" id="hitl">
+      <h2>Подтверждение записи</h2>
+      <p class="hitl-summary" id="pendingSummary"></p>
+      <div class="actions">
+        <button class="primary" id="yesBtn" type="button">Подтвердить</button>
+        <button class="ghost" id="noBtn" type="button">Отклонить</button>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="work">
+      <div class="panel-head">
+        <h2>Ход работы</h2>
+        <span class="muted" id="runMeta"></span>
+      </div>
+      <ol class="steps" id="timeline"></ol>
+      <div class="code-pick hidden" id="codePick">
+        <p class="code-pick-label">Выберите код из реестра — запрос отправится снова:</p>
+        <div class="presets" id="codeChips"></div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="outcome">
+      <div class="panel-head">
+        <h2>Результат</h2>
+        <span class="muted" id="statsMeta"></span>
+      </div>
+      <div id="package"></div>
+      <div class="actions">
+        <button class="primary" id="acceptBtn" type="button">Принять</button>
+        <button class="ghost" id="rejectBtn" type="button">Отклонить</button>
+      </div>
+    </section>
+  </div>
+  <script src="app.js?v=12"></script>
+</body>
+</html>

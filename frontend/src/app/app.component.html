@@ -1,0 +1,98 @@
+<div class="page">
+  <header class="top">
+    <div>
+      <div class="brand">ПромТех</div>
+      <h1>Помощник инженера</h1>
+    </div>
+    <div class="meta">
+      <div class="pill" [class.on]="ready && !quotaExhausted" [class.warn]="quotaExhausted">
+        {{ quotaExhausted ? 'Лимит на сегодня' : (ready ? 'Готов' : 'Нет ключа API') }}
+      </div>
+      <div class="pill muted-pill" *ngIf="quotaLabel">{{ quotaLabel }}</div>
+    </div>
+  </header>
+
+  <section class="panel">
+    <label>Сценарии</label>
+    <div class="scenarios">
+      <button type="button" class="scenario" *ngFor="let e of examples" (click)="useExample(e)">
+        <span class="scenario-title">{{ e.title }}</span>
+        <span class="scenario-desc">{{ e.description }}</span>
+      </button>
+    </div>
+    <label>Свой запрос</label>
+    <textarea rows="3" [(ngModel)]="task" placeholder="Введите любой запрос…"></textarea>
+    <div class="actions">
+      <button type="button" class="primary" (click)="start()" [disabled]="busy || !task.trim()">
+        {{ busy ? '…' : 'Отправить' }}
+      </button>
+    </div>
+    <p class="err" *ngIf="error">{{ error }}</p>
+  </section>
+
+  <section class="hitl" *ngIf="run?.status === 'awaiting_confirm' && run?.pending">
+    <h2>Подтверждение записи</h2>
+    <p class="hitl-summary">{{ pendingSummary() }}</p>
+    <div class="actions">
+      <button type="button" class="primary" (click)="confirmWrite(true)" [disabled]="busy">Подтвердить</button>
+      <button type="button" class="ghost" (click)="confirmWrite(false)" [disabled]="busy">Отклонить</button>
+    </div>
+  </section>
+
+  <section class="panel" *ngIf="run">
+    <div class="panel-head">
+      <h2>Ход работы</h2>
+      <span class="muted">{{ run.status === 'done' ? 'готово' : run.status === 'awaiting_confirm' ? 'ждёт подтверждения' : run.status }}</span>
+    </div>
+    <ol class="steps">
+      <li class="step" *ngFor="let s of steps; let i = index" [attr.data-status]="s.status">
+        <div class="step-head">
+          <span class="step-num">{{ i + 1 }}</span>
+          <span class="step-action">{{ s.action }}</span>
+          <span class="step-badge">{{ statusLabel[s.status] || s.status }}</span>
+        </div>
+        <dl class="step-rows">
+          <ng-container *ngIf="s.why"><dt>Зачем</dt><dd>{{ s.why }}</dd></ng-container>
+          <ng-container *ngIf="s.query"><dt>Запрос</dt><dd>{{ s.query }}{{ s.status === 'blocked' ? ' (подставлено агентом)' : '' }}</dd></ng-container>
+          <ng-container *ngIf="s.confirm"><dt>Решение</dt><dd>{{ s.confirm }}</dd></ng-container>
+          <dt>Результат</dt><dd class="result">{{ s.result || '—' }}</dd>
+          <ng-container *ngIf="s.source"><dt>Источник</dt><dd>{{ s.source }}</dd></ng-container>
+        </dl>
+      </li>
+      <li class="step step-final" *ngIf="final" [attr.data-status]="run.stats?.stop === 'лимит шагов' ? 'limit' : null">
+        <div class="step-head">
+          <span class="step-action">Итог</span>
+          <span class="step-badge" *ngIf="run.stats?.stop === 'лимит шагов'">лимит шагов</span>
+        </div>
+        <p class="step-final-text">{{ final }}</p>
+      </li>
+      <li class="muted" *ngIf="!steps.length && !final">Агент не вызывал инструменты.</li>
+    </ol>
+    <div class="code-pick" *ngIf="run.need_code && (run.registry || []).length">
+      <p class="code-pick-label">Выберите код из реестра — запрос отправится снова:</p>
+      <div class="presets">
+        <button type="button" class="chip" *ngFor="let code of run.registry" (click)="pickCode(code)" [disabled]="busy">{{ code }}</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" *ngIf="run?.status === 'done'">
+    <div class="panel-head">
+      <h2>Результат</h2>
+      <span class="muted" *ngIf="run?.stats">
+        {{ run!.stats!.steps || 0 }} шагов · {{ (run!.stats!.tools || []).length }} действий
+      </span>
+    </div>
+    <div class="answer" *ngIf="run?.answer"><p>{{ run!.answer }}</p></div>
+    <ng-container *ngIf="run?.package as pkg">
+      <h3 *ngIf="pkg.files?.['shift_note.md']">Сменный лист</h3>
+      <pre class="note" *ngIf="pkg.files?.['shift_note.md']">{{ pkg.files?.['shift_note.md'] }}</pre>
+      <h3 *ngIf="pkg.files?.['ticket.json']">Заявка</h3>
+      <pre class="ticket" *ngIf="pkg.files?.['ticket.json']">{{ pretty(pkg.files?.['ticket.json']) }}</pre>
+    </ng-container>
+    <div class="actions">
+      <button type="button" class="primary" (click)="accept()">Принять</button>
+      <button type="button" class="ghost" (click)="reject()">Отклонить</button>
+    </div>
+  </section>
+</div>

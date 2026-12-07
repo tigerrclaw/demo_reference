@@ -1,0 +1,215 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: module8-example-outbox
+  namespace: zyfragpt
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: module8-example-qdrant
+  namespace: zyfragpt
+  labels:
+    app: module8-example-qdrant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: module8-example-qdrant
+  template:
+    metadata:
+      labels:
+        app: module8-example-qdrant
+    spec:
+      containers:
+        - name: qdrant
+          image: qdrant/qdrant:v1.18.3
+          ports:
+            - containerPort: 6333
+              name: http
+            - containerPort: 6334
+              name: grpc
+          volumeMounts:
+            - name: storage
+              mountPath: /qdrant/storage
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        # Индекс небольшой и пересобирается при старте app — PVC в кластере не выделился (Cinder 409).
+        - name: storage
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: module8-example-qdrant
+  namespace: zyfragpt
+  labels:
+    app: module8-example-qdrant
+spec:
+  selector:
+    app: module8-example-qdrant
+  ports:
+    - name: http
+      port: 6333
+      targetPort: http
+    - name: grpc
+      port: 6334
+      targetPort: grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: module8-example
+  namespace: zyfragpt
+  labels:
+    app: module8-example
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: module8-example
+  template:
+    metadata:
+      labels:
+        app: module8-example
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: app
+          image: certificationbot.study.dp.zyfra.com/module8-example:0.9.958
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+              name: http
+          env:
+            - name: DAILY_RUN_LIMIT
+              value: "200"
+            - name: DATA_DIR
+              value: /app/data
+            - name: OUTBOX_DIR
+              value: /app/outbox
+            - name: QDRANT_URL
+              value: http://module8-example-qdrant:6333
+            - name: EMBEDDING_MODEL
+              value: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+            - name: MIN_SCORE
+              value: "0.25"
+            - name: PYTHONHTTPSVERIFY
+              value: "0"
+            - name: GIGACHAT_CREDENTIALS
+              valueFrom:
+                secretKeyRef:
+                  name: module8-example-secrets
+                  key: GIGACHAT_CREDENTIALS
+            - name: GIGACHAT_SCOPE
+              valueFrom:
+                secretKeyRef:
+                  name: module8-example-secrets
+                  key: GIGACHAT_SCOPE
+            - name: GIGACHAT_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: module8-example-secrets
+                  key: GIGACHAT_MODEL
+          volumeMounts:
+            - name: outbox
+              mountPath: /app/outbox
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 18
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+      volumes:
+        - name: outbox
+          persistentVolumeClaim:
+            claimName: module8-example-outbox
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: module8-example
+  namespace: zyfragpt
+  labels:
+    app: module8-example
+spec:
+  selector:
+    app: module8-example
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: module8-example-ingress
+  namespace: zyfragpt
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($request_uri = "/example") {
+        return 308 /example/;
+      }
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: zyfragpt.study.dp.zyfra.com
+      http:
+        paths:
+          - path: /example(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: module8-example
+                port:
+                  number: 80
